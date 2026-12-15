@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/**/*.test.js\"",
-    "smoke": "xvfb-run -a electron scripts/smoke.js",
+    "smoke": "xvfb-run -a electron scripts/smoke.js --no-sandbox",
     "dist": "electron-builder --win"
   },
   "devDependencies": {
