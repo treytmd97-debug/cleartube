@@ -32,6 +32,11 @@ function createApp() {
 
   ipcMain.handle('settings:get', () => store.get());
   ipcMain.handle('settings:set', (_e, patch) => store.set(patch));
+  ipcMain.handle('settings:meta', () => {
+    const { CATEGORIES, COLORS, LABELS } = require('../shared/sponsorblock');
+    const { QUALITIES } = require('./settings');
+    return { categories: CATEGORIES, colors: COLORS, labels: LABELS, qualities: QUALITIES, adblockAvailable: !!(state.adblock && state.adblock.available), version: require('../../package.json').version };
+  });
   ipcMain.on('settings:open', () => openSettings());
   // SponsorBlock requests go through the main process so YouTube's page CSP/CORS
   // can't interfere. Only the skipSegments endpoint is allowed.

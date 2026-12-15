@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>ClearTube Settings</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f0f0f; --card:#1f1f1f; --line:#303030; --text:#f1f1f1; --dim:#aaa; --accent:#3ea6ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
+  header { padding:18px 22px 6px; display:flex; align-items:baseline; gap:10px; }
+  h1 { font-size:20px; margin:0; font-weight:600; }
+  .ver { color:var(--dim); font-size:12px; }
+  main { padding:6px 16px 22px; }
+  section { background:var(--card); border-radius:12px; margin:12px 0; overflow:hidden; }
+  h2 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:0; padding:12px 16px 4px; font-weight:600; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-top:1px solid var(--line); min-height:46px; }
+  h2 + .row { border-top:0; }
+  .label { display:flex; align-items:center; gap:10px; }
+  .hint { color:var(--dim); font-size:12px; }
+  .dot { width:11px; height:11px; border-radius:50%; flex:none; }
+  select { background:#2a2a2a; color:var(--text); border:1px solid #3a3a3a; border-radius:8px; padding:5px 8px; font:inherit; }
+  select:disabled, .row.off { opacity:.45; }
+  .switch { position:relative; width:40px; height:22px; flex:none; }
+  .switch input { opacity:0; width:100%; height:100%; margin:0; position:absolute; cursor:pointer; z-index:1; }
+  .switch span { position:absolute; inset:0; background:#555; border-radius:11px; transition:.15s; }
+  .switch span::after { content:""; position:absolute; width:16px; height:16px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.15s; }
+  .switch input:checked + span { background:var(--accent); }
+  .switch input:checked + span::after { transform:translateX(18px); }
+  .switch input:focus-visible + span { outline:2px solid #fff; outline-offset:2px; }
+  .warn { color:#ffb74d; font-size:12px; padding:0 16px 10px; }
+  footer { color:var(--dim); font-size:12px; text-align:center; padding:0 0 16px; }
+</style>
+</head>
+<body>
+<header><h1>ClearTube</h1><span class="ver" id="ver"></span></header>
+<main id="app"></main>
+<footer>Changes apply immediately · Esc to close · Segments from SponsorBlock (sponsor.ajay.app)</footer>
+<script src="settings.js"></script>
+</body>
+</html>
