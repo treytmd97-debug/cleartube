@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, session, shell, Menu, net } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, net, screen } = require('electron');
 const path = require('node:path');
 const { createStore } = require('./settings');
 const { setupAdblock, patchScriptletRunner } = require('./adblock');
+const { visibleBounds } = require('./window-bounds');
 
 const HOME = 'https://www.youtube.com/';
 const SPONSORBLOCK_API = 'https://sponsor.ajay.app/api/skipSegments/';
@@ -129,8 +130,9 @@ function createApp() {
     });
 
     Menu.setApplicationMenu(null);
+    const bounds = visibleBounds(s.window, screen.getAllDisplays().map((d) => d.workArea));
     const win = new BrowserWindow({
-      width: s.window.width, height: s.window.height, x: s.window.x, y: s.window.y,
+      ...bounds,
       minWidth: 480, minHeight: 360, title: 'ClearTube', backgroundColor: '#0f0f0f',
       icon: path.join(__dirname, '../../build/icon.png'),
       webPreferences: {
