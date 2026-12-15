@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Minimal stand-in for a YouTube watch page, used by scripts/smoke.js. -->
+<html><head><title>Fixture - YouTube</title></head>
+<body style="background:#0f0f0f;color:#fff;margin:0">
+  <ytd-masthead><div id="start"><span>logo</span></div></ytd-masthead>
+  <ytd-watch-flexy>
+    <div id="movie_player" class="html5-video-player" style="position:relative;width:640px;height:360px">
+      <video class="html5-main-video" src="/v.webm" muted style="width:100%;height:100%"></video>
+      <div class="ytp-progress-bar-container" style="position:absolute;left:0;right:0;bottom:40px;height:5px">
+        <div class="ytp-progress-bar" style="position:relative;height:100%;background:#555"></div>
+      </div>
+      <button class="ytp-size-button">theater</button>
+    </div>
+  </ytd-watch-flexy>
+  <ytd-reel-shelf-renderer>shorts shelf</ytd-reel-shelf-renderer>
+  <div id="comments">comments</div>
+</body></html>

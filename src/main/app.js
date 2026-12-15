@@ -1,9 +1,10 @@
-const { app, BrowserWindow, ipcMain, session, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, net } = require('electron');
 const path = require('node:path');
 const { createStore } = require('./settings');
 const { setupAdblock, patchScriptletRunner } = require('./adblock');
 
 const HOME = 'https://www.youtube.com/';
+const SPONSORBLOCK_API = 'https://sponsor.ajay.app/api/skipSegments/';
 const PARTITION = 'persist:cleartube';
 const INTERNAL = [/(^|\.)youtube\.com$/, /(^|\.)youtube-nocookie\.com$/, /(^|\.)youtu\.be$/];
 const SIGN_IN = [/(^|\.)google\.com$/, /(^|\.)gstatic\.com$/, /(^|\.)googleusercontent\.com$/];
@@ -32,6 +33,17 @@ function createApp() {
   ipcMain.handle('settings:get', () => store.get());
   ipcMain.handle('settings:set', (_e, patch) => store.set(patch));
   ipcMain.on('settings:open', () => openSettings());
+  // SponsorBlock requests go through the main process so YouTube's page CSP/CORS
+  // can't interfere. Only the skipSegments endpoint is allowed.
+  ipcMain.handle('sponsorblock:fetch', async (_e, url) => {
+    if (typeof url !== 'string' || !url.startsWith(SPONSORBLOCK_API)) return { ok: false, status: 400 };
+    try {
+      const res = await net.fetch(url, { signal: AbortSignal.timeout(5000) });
+      return { ok: res.ok, status: res.status, body: res.ok ? await res.json() : null };
+    } catch {
+      return { ok: false, status: 0 };
+    }
+  });
   store.onChange((s) => {
     if (state.adblock) state.adblock.setEnabled(s.adblock);
     broadcast(s);

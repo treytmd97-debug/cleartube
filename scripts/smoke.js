@@ -18,7 +18,33 @@ async function waitFor(fn, ms = 20000) {
   return null;
 }
 
-const STAGES = (process.env.SMOKE_STAGES || 'base').split(',');
+const STAGES = (process.env.SMOKE_STAGES || 'base,sponsor,settings').split(',');
+
+// YouTube serves a bot-check page to datacenter IPs for /watch, so player
+// features are checked on a local stand-in page (test/fixtures/watch.html)
+// with real SponsorBlock data for a real video id.
+const http = require('node:http');
+function serveFixture() {
+  const dir = path.join(__dirname, '../test/fixtures');
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/watch') { res.setHeader('content-type', 'text/html'); return fs.createReadStream(path.join(dir, 'watch.html')).pipe(res); }
+    if (u.pathname === '/v.webm') {
+      const file = path.join(dir, 'v.webm');
+      const size = fs.statSync(file).size;
+      const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
+      if (m) {
+        const start = +m[1]; const end = m[2] ? +m[2] : size - 1;
+        res.writeHead(206, { 'content-type': 'video/webm', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
+        return fs.createReadStream(file, { start, end }).pipe(res);
+      }
+      res.writeHead(200, { 'content-type': 'video/webm', 'accept-ranges': 'bytes', 'content-length': size });
+      return fs.createReadStream(file).pipe(res);
+    }
+    res.statusCode = 404; res.end();
+  });
+  return new Promise((r) => srv.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${srv.address().port}`)));
+}
 
 app.whenReady().then(async () => {
   const ct = createApp();
@@ -41,13 +67,35 @@ app.whenReady().then(async () => {
   }
 
   if (STAGES.includes('sponsor')) {
-    // A video with long-standing community sponsor segments.
-    const vid = process.env.SMOKE_VIDEO || 'oHg5SJYRHA0';
-    await wc.loadURL(`https://www.youtube.com/watch?v=${vid}`).catch(() => {});
+    // Real video id with a community sponsor segment at ~21.5s–72.8s.
+    const vid = process.env.SMOKE_VIDEO || 'edkymo3w4Ms';
+    const base = await serveFixture();
+    await wc.loadURL(`${base}/watch?v=${vid}`);
     const n = await waitFor(() => js('window.__cleartube && window.__cleartube.segmentCount()'), 20000);
     check('sponsorblock segments fetched', n > 0, `segments=${n}`);
     const markers = await waitFor(() => js("document.querySelectorAll('.cleartube-marker').length"), 15000);
     check('progress bar markers drawn', markers > 0, `markers=${markers}`);
+    const gear = await waitFor(() => js("!!document.querySelector('.cleartube-gear')"), 5000);
+    check('settings gear added to masthead', !!gear);
+    await js("(async () => { const v = document.querySelector('#movie_player video'); await new Promise(r => v.readyState >= 1 ? r() : v.addEventListener('loadedmetadata', r, { once: true })); v.currentTime = 25; await v.play().catch(() => {}); })()");
+    const after = await waitFor(() => js("(() => { const t = document.querySelector('#movie_player video').currentTime; return t > 70 ? t : 0; })()"), 10000);
+    check('sponsor segment auto-skipped', after > 70, `currentTime=${after}`);
+    const toast = await js("(document.querySelector('.cleartube-toast')||{}).textContent || ''");
+    check('skip notice shown', /Skipped Sponsor/.test(toast), toast);
+    await js("document.querySelector('.cleartube-undo').click()");
+    await sleep(1500);
+    const back = await js("document.querySelector('#movie_player video').currentTime");
+    check('undo returns to segment and stays', back > 20 && back < 70, `currentTime=${back}`);
+
+    // Fallback ad skipper: simulate YouTube's ad-showing state.
+    await js("document.getElementById('movie_player').classList.add('ad-showing')");
+    await sleep(800);
+    const ad = await js("(() => { const v = document.querySelector('#movie_player video'); return { rate: v.playbackRate, muted: v.muted }; })()");
+    check('ad fallback fast-forwards and mutes', ad.rate === 16 && ad.muted, JSON.stringify(ad));
+    await js("document.getElementById('movie_player').classList.remove('ad-showing')");
+    await sleep(800);
+    const rate = await js("document.querySelector('#movie_player video').playbackRate");
+    check('playback restored after ad', rate === 1, `rate=${rate}`);
   }
 
   if (STAGES.includes('settings')) {

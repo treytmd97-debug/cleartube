@@ -33,7 +33,11 @@ async function fetchSegments(videoId, categories, fetchImpl = globalThis.fetch) 
     if (!entry || !Array.isArray(entry.segments)) return [];
     return entry.segments
       .filter((s) => s.actionType === 'skip' && Array.isArray(s.segment) && s.segment[1] > s.segment[0])
-      .map((s) => ({ uuid: s.UUID, category: s.category, start: s.segment[0], end: s.segment[1] }));
+      .map((s) => {
+        const seg = { uuid: s.UUID, category: s.category, start: s.segment[0], end: s.segment[1] };
+        if (s.videoDuration > 0) seg.videoDuration = s.videoDuration; // lets markers draw before the video loads
+        return seg;
+      });
   } catch {
     return [];
   }
