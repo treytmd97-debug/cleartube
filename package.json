@@ -10,7 +10,7 @@
     "start": "electron .",
     "test": "node --test \"test/**/*.test.js\"",
     "smoke": "xvfb-run -a electron scripts/smoke.js --no-sandbox",
-    "dist": "electron-builder --win"
+    "dist": "bash scripts/build-installer.sh"
   },
   "devDependencies": {
     "electron": "^45.7.0",
@@ -19,5 +19,32 @@
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
     "cross-fetch": "^4.1.0"
+  },
+  "build": {
+    "appId": "app.cleartube.desktop",
+    "productName": "ClearTube",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "ClearTube-Portable-${version}.${ext}"
+    }
   }
 }
