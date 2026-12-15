@@ -70,7 +70,10 @@ app.whenReady().then(async () => {
     // Real video id with a community sponsor segment at ~21.5s–72.8s.
     const vid = process.env.SMOKE_VIDEO || 'edkymo3w4Ms';
     const base = await serveFixture();
+    ct.store.set({ theater: true });
     await wc.loadURL(`${base}/watch?v=${vid}`);
+    const theater = await waitFor(() => js("document.querySelector('ytd-watch-flexy').hasAttribute('theater')"), 10000);
+    check('theater mode applied on open', !!theater);
     const n = await waitFor(() => js('window.__cleartube && window.__cleartube.segmentCount()'), 20000);
     check('sponsorblock segments fetched', n > 0, `segments=${n}`);
     const markers = await waitFor(() => js("document.querySelectorAll('.cleartube-marker').length"), 15000);

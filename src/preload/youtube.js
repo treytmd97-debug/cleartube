@@ -1,14 +1,21 @@
 // Preload for the YouTube window (isolated world). Wires SponsorBlock, the ad-skip
 // fallback, the tweaks and the settings gear into youtube.com.
-const { ipcRenderer, contextBridge } = require('electron');
+const { ipcRenderer, contextBridge, webFrame } = require('electron');
 const { createSponsorRuntime } = require('./sponsor-runtime');
 const ui = require('./ui');
 const { startAdSkipper } = require('./adskip');
+const tweaks = require('./tweaks');
 
 let settings = null;
 const listeners = [];
 const settingsReady = ipcRenderer.invoke('settings:get').then((s) => { settings = s; });
-ipcRenderer.on('settings:changed', (_e, s) => { settings = s; listeners.forEach((fn) => fn(s)); });
+ipcRenderer.on('settings:changed', (_e, s) => {
+  const sbChanged = !settings || JSON.stringify(settings.sponsorblock) !== JSON.stringify(s.sponsorblock);
+  settings = s;
+  tweaks.applyCss(s);
+  if (sbChanged && currentId) { currentId = null; syncVideo(); }
+  listeners.forEach((fn) => fn(s));
+});
 
 const fetchViaMain = async (url) => {
   const r = await ipcRenderer.invoke('sponsorblock:fetch', url);
@@ -25,6 +32,7 @@ const videoIdFromUrl = () => {
 const getVideo = () => document.querySelector('#movie_player video');
 
 let currentId = null;
+let tweakedId = null;
 async function syncVideo() {
   await settingsReady;
   const id = videoIdFromUrl();
@@ -68,9 +76,16 @@ function onTime() {
 // timeupdate fires ~4×/s; capture phase on document catches the player's <video>
 // even after YouTube swaps the element.
 document.addEventListener('timeupdate', (e) => { if (e.target && e.target.matches && e.target.matches('#movie_player video')) onTime(); }, true);
+document.addEventListener('loadeddata', (e) => {
+  if (!e.target || !e.target.matches || !e.target.matches('#movie_player video') || !settings) return;
+  if (tweakedId === currentId) return;
+  tweakedId = currentId;
+  tweaks.applyPlayerTweaks(settings, webFrame);
+}, true);
 document.addEventListener('durationchange', (e) => { if (e.target && e.target.matches && e.target.matches('#movie_player video')) redrawMarkers(); }, true);
 window.addEventListener('yt-navigate-finish', syncVideo);
 window.addEventListener('DOMContentLoaded', () => {
+  settingsReady.then(() => tweaks.applyCss(settings));
   syncVideo();
   const gear = setInterval(() => { if (ui.addGearButton(() => ipcRenderer.send('settings:open'))) clearInterval(gear); }, 500);
   startAdSkipper(() => !settings || settings.adblock);
