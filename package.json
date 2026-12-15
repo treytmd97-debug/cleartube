@@ -1,0 +1,23 @@
+{
+  "name": "cleartube",
+  "version": "1.0.0",
+  "description": "YouTube for Windows without ads, with SponsorBlock",
+  "main": "src/main/main.js",
+  "author": "ClearTube",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/**/*.test.js\"",
+    "smoke": "xvfb-run -a electron scripts/smoke.js",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "cross-fetch": "^4.1.0"
+  }
+}
