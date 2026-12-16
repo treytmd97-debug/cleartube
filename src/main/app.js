@@ -6,6 +6,7 @@ const { setupAdblock, patchScriptletRunner } = require('./adblock');
 const { visibleBounds } = require('./window-bounds');
 const { SITES, initialView, otherSite, windowTitle } = require('./sites');
 const { closeAction, createTray } = require('./tray');
+const { placeHyprlandWindow } = require('./hyprland');
 
 const SPONSORBLOCK_API = 'https://sponsor.ajay.app/api/skipSegments/';
 const PARTITION = 'persist:cleartube';
@@ -98,6 +99,7 @@ function createApp() {
       webPreferences: { preload: path.join(__dirname, '../mini/preload.js'), sandbox: true, contextIsolation: true },
     });
     w.setAlwaysOnTop(true, 'floating');
+    w.once('ready-to-show', () => placeHyprlandWindow(w, { ...MINI, corner: 'bottom-right', pin: true }));
     w.loadFile(path.join(__dirname, '../mini/mini.html'));
     w.webContents.on('did-finish-load', () => { if (state.music) w.webContents.send('music:state', state.music); });
     w.webContents.on('before-input-event', (e, input) => {
@@ -141,6 +143,7 @@ function createApp() {
       webPreferences: { preload: path.join(__dirname, '../settings/preload.js'), sandbox: true, contextIsolation: true },
     });
     w.setMenuBarVisibility(false);
+    w.once('ready-to-show', () => placeHyprlandWindow(w, { width: 520, height: 640, corner: 'center' }));
     w.loadFile(path.join(__dirname, '../settings/settings.html'));
     w.webContents.on('before-input-event', (e, input) => {
       if (input.type === 'keyDown' && input.key === 'Escape') w.close();

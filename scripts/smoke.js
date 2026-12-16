@@ -18,7 +18,7 @@ async function waitFor(fn, ms = 20000) {
   return null;
 }
 
-const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,tray,mini,settings').split(',');
+const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,tray,mini,hypr,settings').split(',');
 
 // YouTube serves a bot-check page to datacenter IPs for /watch, so player
 // features are checked on a local stand-in page (test/fixtures/watch.html)
@@ -203,6 +203,32 @@ app.whenReady().then(async () => {
     if (state.music.playing) ct.sendMusicCommand('pause');
     ct.events.emit('toggle-mini');
     check('miniToggleCloses', !!(await waitFor(async () => !state.miniWin || state.miniWin.isDestroyed(), 3000)));
+  }
+
+  if (STAGES.includes('hypr')) {
+    // Pretend we're on Hyprland: a fake hyprctl records what ClearTube asks for.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-hypr-'));
+    const log = path.join(dir, 'calls.log');
+    fs.writeFileSync(path.join(dir, 'hyprctl'), `#!/bin/sh
+echo "$*" >> "${log}"
+case "$1" in
+  clients) printf '[{"address":"0xfeed","pid":${process.pid},"title":"ClearTube mini player"},{"address":"0xbeef","pid":${process.pid},"title":"ClearTube Settings"}]' ;;
+  monitors) printf '[{"id":0,"x":0,"y":0,"width":1920,"height":1080,"scale":1,"reserved":[0,30,0,0],"focused":true}]' ;;
+  *) echo ok ;;
+esac
+`, { mode: 0o755 });
+    process.env.PATH = `${dir}:${process.env.PATH}`;
+    process.env.HYPRLAND_INSTANCE_SIGNATURE = 'smoke';
+    if (state.miniWin && !state.miniWin.isDestroyed()) state.miniWin.close();
+    ct.events.emit('toggle-mini');
+    const calls = await waitFor(async () => { const t = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''; return /0xfeed/.test(t) && /pin/.test(t) ? t : null; }, 5000);
+    check('hyprMiniFloatsPinsAndPlaces', !!calls && /setfloating address:0xfeed/.test(calls) && /movewindowpixel exact 1536 944,address:0xfeed/.test(calls) && /pin address:0xfeed/.test(calls), calls ? calls.split('\n').pop() || calls : 'no calls');
+    ct.openSettings();
+    const calls2 = await waitFor(async () => { const t = fs.readFileSync(log, 'utf8'); return /0xbeef/.test(t) ? t : null; }, 5000);
+    check('hyprSettingsFloatsCentered', !!calls2 && /setfloating address:0xbeef/.test(calls2) && /centerwindow/.test(calls2));
+    if (state.settingsWin && !state.settingsWin.isDestroyed()) state.settingsWin.close();
+    ct.events.emit('toggle-mini');
+    delete process.env.HYPRLAND_INSTANCE_SIGNATURE;
   }
 
   if (STAGES.includes('settings')) {
