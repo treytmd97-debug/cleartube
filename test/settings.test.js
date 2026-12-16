@@ -50,3 +50,12 @@ test('setPersistsAndNotifies', () => {
   assert.strictEqual(seen.sponsorblock.actions.sponsor, 'skip');
   assert.strictEqual(createStore(f).get().hideComments, true);
 });
+
+test('startWithDefaultsToAsk', () => {
+  assert.strictEqual(mergeSettings(DEFAULTS, {}).startWith, 'ask');
+});
+
+test('invalidStartWithFallsBack', () => {
+  assert.strictEqual(mergeSettings(DEFAULTS, { startWith: 'tv' }).startWith, 'ask');
+  assert.strictEqual(mergeSettings(DEFAULTS, { startWith: 'music' }).startWith, 'music');
+});

@@ -2,9 +2,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ACTIONS = ['skip', 'button', 'off'];
+const START_WITH = ['ask', 'youtube', 'music'];
 const QUALITIES = ['auto', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium'];
 
 const DEFAULTS = Object.freeze({
+  startWith: 'ask',
   adblock: true,
   sponsorblock: {
     enabled: true,
@@ -22,7 +24,7 @@ const DEFAULTS = Object.freeze({
 });
 
 // Values that must come from a fixed list. Keyed by dotted path.
-const ENUMS = { defaultQuality: QUALITIES };
+const ENUMS = { defaultQuality: QUALITIES, startWith: START_WITH };
 for (const k of Object.keys(DEFAULTS.sponsorblock.actions)) ENUMS[`sponsorblock.actions.${k}`] = ACTIONS;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
