@@ -8,6 +8,7 @@ const CSS = `
   color:#fff;background:rgba(28,28,28,.92);border-radius:18px;padding:8px 14px;display:flex;gap:10px;align-items:center;
   box-shadow:0 2px 8px rgba(0,0,0,.4);transition:opacity .2s}
 .cleartube-toast{left:14px}
+.cleartube-fixed{position:fixed !important;bottom:88px !important;z-index:9999 !important}
 .cleartube-skip{right:14px;cursor:pointer;border:1px solid rgba(255,255,255,.25)}
 .cleartube-skip:hover{background:rgba(60,60,60,.95)}
 .cleartube-dot{width:10px;height:10px;border-radius:50%;flex:none}
@@ -35,9 +36,11 @@ function ensureStyle() {
 
 const player = () => document.getElementById('movie_player');
 
-function drawMarkers(segments, duration) {
+const YT_BAR = '#movie_player .ytp-progress-bar';
+
+function drawMarkers(segments, duration, barSelector = YT_BAR) {
   document.querySelectorAll('.cleartube-markers').forEach((n) => n.remove());
-  const bar = document.querySelector('#movie_player .ytp-progress-bar');
+  const bar = document.querySelector(barSelector);
   if (!bar || !segments.length) return false;
   const total = Number.isFinite(duration) && duration > 0 ? duration : Math.max(0, ...segments.map((s) => s.videoDuration || 0));
   if (!total) return false;
@@ -56,12 +59,16 @@ function drawMarkers(segments, duration) {
 }
 
 let toastTimer;
-function showToast(segment, onUndo) {
-  const p = player();
+// host: the element the popup sits in. Without one it goes in the YouTube player;
+// with document.body (YouTube Music) it floats above the player bar.
+function popupHost(host) { return host || player(); }
+
+function showToast(segment, onUndo, host) {
+  const p = popupHost(host);
   if (!p) return;
   ensureStyle();
   hideToast();
-  const t = el('div', 'cleartube-toast');
+  const t = el('div', `cleartube-toast${host === document.body ? ' cleartube-fixed' : ''}`);
   const dot = el('span', 'cleartube-dot');
   dot.style.background = COLORS[segment.category] || '#fff';
   const undo = el('button', 'cleartube-undo', 'Undo');
@@ -76,13 +83,13 @@ function hideToast() {
 }
 
 let buttonFor = null;
-function showSkipButton(segment, onSkip) {
+function showSkipButton(segment, onSkip, host) {
   if (buttonFor === segment.uuid) return;
   hideSkipButton();
-  const p = player();
+  const p = popupHost(host);
   if (!p) return;
   ensureStyle();
-  const b = el('button', 'cleartube-skip');
+  const b = el('button', `cleartube-skip${host === document.body ? ' cleartube-fixed' : ''}`);
   const dot = el('span', 'cleartube-dot');
   dot.style.background = COLORS[segment.category] || '#fff';
   b.append(dot, el('span', null, `Skip ${LABELS[segment.category] || segment.category} ▸`));
@@ -95,9 +102,9 @@ function hideSkipButton() {
   document.querySelectorAll('.cleartube-skip').forEach((n) => n.remove());
 }
 
-function addGearButton(onClick) {
+function addGearButton(onClick, anchorSelector = 'ytd-masthead #start') {
   if (document.querySelector('.cleartube-gear')) return true;
-  const start = document.querySelector('ytd-masthead #start');
+  const start = document.querySelector(anchorSelector);
   if (!start) return false;
   ensureStyle();
   const b = el('button', 'cleartube-gear');

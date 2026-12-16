@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Stand-in for a YouTube Music song page, copied from the real DOM structure
+     (captured 2026-12-16). Used by scripts/smoke.js. -->
+<html><head><meta charset="utf-8"><title>Fixture Song - YouTube Music</title></head>
+<body style="background:#030303;color:#fff;margin:0;height:100vh">
+  <ytmusic-nav-bar><div id="left-content" class="left-content"><ytmusic-logo>logo</ytmusic-logo></div></ytmusic-nav-bar>
+  <ytmusic-player id="player">
+    <div id="movie_player" class="html5-video-player" style="width:320px;height:180px">
+      <video class="video-stream html5-main-video" src="/v.webm" muted></video>
+    </div>
+  </ytmusic-player>
+  <ytmusic-player-bar style="position:fixed;left:0;right:0;bottom:0;height:72px;background:#212121">
+    <tp-yt-paper-slider id="progress-bar" style="position:absolute;top:-2px;left:0;right:0;height:4px">
+      <div id="sliderContainer" class="ring" style="position:relative;height:100%;background:#555"></div>
+    </tp-yt-paper-slider>
+    <yt-icon-button class="previous-button" title="Previous" onclick="window.__prev=(window.__prev||0)+1">⏮</yt-icon-button>
+    <yt-icon-button id="play-pause-button" class="play-pause-button" title="Play"
+      onclick="const v=document.querySelector('video'); v.paused ? v.play() : v.pause()">⏯</yt-icon-button>
+    <yt-icon-button class="next-button" title="Next" onclick="window.__next=(window.__next||0)+1">⏭</yt-icon-button>
+    <img class="image" src="/art.png" alt="">
+    <div class="content-info-wrapper">
+      <yt-formatted-string class="title">Fixture Song</yt-formatted-string>
+      <span class="subtitle"><yt-formatted-string class="byline">Fixture Artist • Fixture Album • 2026</yt-formatted-string></span>
+    </div>
+  </ytmusic-player-bar>
+</body></html>

@@ -46,6 +46,18 @@ function createApp() {
       return { ok: false, status: 0 };
     }
   });
+  // YouTube Music reports its player state; the tray and mini player use it.
+  ipcMain.on('music:state', (e, s) => {
+    const mv = state.views.music;
+    if (!mv || e.sender !== mv.webContents || !s || typeof s !== 'object') return;
+    state.music = s;
+    events.emit('music-state', s);
+  });
+  function sendMusicCommand(cmd) {
+    const mv = state.views.music;
+    if (mv && !mv.webContents.isDestroyed()) mv.webContents.send('music:command', cmd);
+  }
+  ipcMain.on('music:command', (_e, cmd) => sendMusicCommand(cmd));
   ipcMain.on('start:choose', (_e, { site, remember } = {}) => {
     if (!SITES[site]) return;
     if (remember) store.set({ startWith: site });
@@ -224,7 +236,7 @@ function createApp() {
     return state;
   }
 
-  return { start, store, state, events, openSettings, showView, switchSite, ensureSite };
+  return { start, store, state, events, openSettings, showView, switchSite, ensureSite, sendMusicCommand };
 }
 
 module.exports = { createApp, isInternal, isSignIn };

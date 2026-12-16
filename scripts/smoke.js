@@ -18,7 +18,7 @@ async function waitFor(fn, ms = 20000) {
   return null;
 }
 
-const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,settings').split(',');
+const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,settings').split(',');
 
 // YouTube serves a bot-check page to datacenter IPs for /watch, so player
 // features are checked on a local stand-in page (test/fixtures/watch.html)
@@ -28,7 +28,8 @@ function serveFixture() {
   const dir = path.join(__dirname, '../test/fixtures');
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/watch') { res.setHeader('content-type', 'text/html'); return fs.createReadStream(path.join(dir, 'watch.html')).pipe(res); }
+    if (u.pathname === '/watch') { res.setHeader('content-type', 'text/html'); return fs.createReadStream(path.join(dir, u.searchParams.get('music') ? 'music.html' : 'watch.html')).pipe(res); }
+    if (u.pathname === '/art.png') { res.setHeader('content-type', 'image/png'); return fs.createReadStream(path.join(__dirname, '../build/icon.png')).pipe(res); }
     if (u.pathname === '/v.webm') {
       const file = path.join(dir, 'v.webm');
       const size = fs.statSync(file).size;
@@ -45,6 +46,8 @@ function serveFixture() {
   });
   return new Promise((r) => srv.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${srv.address().port}`)));
 }
+
+process.on('unhandledRejection', (err) => { console.log('FAIL smoke crashed —', err && err.stack); console.log('SMOKE FAILED'); app.exit(1); });
 
 app.whenReady().then(async () => {
   const ct = createApp();
@@ -123,6 +126,36 @@ app.whenReady().then(async () => {
     await sleep(800);
     const rate = await js("document.querySelector('#movie_player video').playbackRate");
     check('playback restored after ad', rate === 1, `rate=${rate}`);
+  }
+
+  if (STAGES.includes('music')) {
+    const base = await serveFixture();
+    const mv = ct.ensureSite('music');
+    ct.showView('music');
+    const mjs = (code) => mv.webContents.executeJavaScript(code, true);
+    await mv.webContents.loadURL(`${base}/watch?v=edkymo3w4Ms&music=1`);
+    const n = await waitFor(() => mjs('window.__cleartube && window.__cleartube.segmentCount()'), 20000);
+    check('musicSegmentsFetched', n > 0, `segments=${n}`);
+    const markers = await waitFor(() => mjs("document.querySelectorAll('#sliderContainer .cleartube-marker').length"), 15000);
+    check('musicMarkersDrawn', markers > 0, `markers=${markers}`);
+    check('musicGearAdded', !!(await waitFor(() => mjs("!!document.querySelector('ytmusic-nav-bar #left-content .cleartube-gear')"), 5000)));
+    await mjs("(async () => { const v = document.querySelector('#movie_player video'); await new Promise(r => v.readyState >= 1 ? r() : v.addEventListener('loadedmetadata', r, { once: true })); v.currentTime = 25; await v.play().catch(() => {}); })()");
+    const after = await waitFor(() => mjs("(() => { const t = document.querySelector('#movie_player video').currentTime; return t > 70 ? t : 0; })()"), 10000);
+    check('musicAutoSkip', after > 70, `currentTime=${after}`);
+    const toastPos = await mjs("(() => { const t = document.querySelector('.cleartube-toast'); return t ? getComputedStyle(t).position + ' ' + t.textContent : ''; })()");
+    check('musicToastAbovePlayerBar', /^fixed Skipped Sponsor/.test(toastPos), toastPos);
+    await mjs("document.querySelector('.cleartube-undo').click()");
+    await sleep(1500);
+    const back = await mjs("document.querySelector('#movie_player video').currentTime");
+    check('musicUndoWorks', back > 20 && back < 70, `currentTime=${back}`);
+    const st = await waitFor(async () => (state.music && state.music.title === 'Fixture Song' && state.music.playing) ? state.music : null, 5000);
+    check('musicStateReported', !!st && st.artist === 'Fixture Artist' && /art\.png$/.test(st.art) && st.duration > 800, JSON.stringify(st));
+    ct.sendMusicCommand('playpause');
+    const paused = await waitFor(async () => state.music && state.music.playing === false, 5000);
+    check('musicCommandPlaypause', !!paused);
+    ct.sendMusicCommand('next');
+    check('musicCommandNext', (await waitFor(() => mjs('window.__next || 0'), 3000)) === 1);
+    ct.showView('youtube');
   }
 
   if (STAGES.includes('settings')) {
