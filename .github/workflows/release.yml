@@ -1,0 +1,115 @@
+# Publishes a new ClearTube version: Actions → Release → Run workflow, then type a version
+# like 1.2.1. It tags the version, builds Windows and Linux, creates the release with the
+# downloads, and updates the "repo" release that Arch machines read for updates.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, like 1.2.1
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node scripts/check-version.js "$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "Version $VERSION was already released (tag v$VERSION exists). Pick a higher version."
+            exit 1
+          fi
+
+      - name: Set the version and tag it
+        id: tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          if ! git diff --quiet; then
+            git commit -am "Release $VERSION"
+            git push origin HEAD:main
+          fi
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ClearTube-*
+          path: dist
+          merge-multiple: true
+
+      - name: Build the Arch package source
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pacman-package-manager
+          bash scripts/pacman-repo.sh "dist/cleartube-$VERSION-x86_64.pacman" archrepo
+
+      - name: Update the Arch package source release
+        run: |
+          if ! gh release view repo >/dev/null 2>&1; then
+            gh release create repo --target "${{ needs.prepare.outputs.sha }}" --prerelease --latest=false \
+              --title "Arch package source (for updates)" \
+              --notes "Not a download page. Arch and Omarchy machines read this to update ClearTube. See the README for the one-time setup."
+          fi
+          # Drop older packages, then upload the new database and package.
+          gh release view repo --json assets --jq '.assets[].name' | grep '\.pacman$' | grep -vx "cleartube-$VERSION-x86_64.pacman" | while read -r old; do
+            gh release delete-asset repo "$old" --yes
+          done
+          gh release upload repo --clobber archrepo/cleartube.db archrepo/cleartube.db.tar.gz \
+            archrepo/cleartube.files archrepo/cleartube.files.tar.gz "archrepo/cleartube-$VERSION-x86_64.pacman"
+
+      - name: Create the release
+        run: |
+          cat > notes.md <<NOTES
+          ## Download
+
+          - **Windows:** \`ClearTube-Setup-$VERSION.exe\` installs ClearTube (it updates an existing install and keeps your settings). \`ClearTube-Portable-$VERSION.exe\` runs without installing. Windows SmartScreen warns the first time: click **More info → Run anyway**.
+          - **Arch Linux / Omarchy:** if you did the one-time setup in the README, \`omarchy update\` (or \`sudo pacman -Syu\`) installs this version. Otherwise download \`cleartube-$VERSION-x86_64.pacman\` and run \`sudo pacman -U cleartube-$VERSION-x86_64.pacman\`.
+          NOTES
+          gh release create "v$VERSION" --verify-tag --latest --title "ClearTube $VERSION" \
+            --notes-file notes.md --generate-notes \
+            "dist/ClearTube-Setup-$VERSION.exe" "dist/ClearTube-Portable-$VERSION.exe" \
+            "dist/cleartube-$VERSION-x86_64.pacman"

@@ -48,17 +48,18 @@ account, subscriptions, playlists and history all work as usual.
 
 ## Install
 
-Get the latest build from the [Actions tab](../../actions/workflows/build.yml): open
-the newest run with a green check and scroll down to **Artifacts**.
+Download ClearTube from the [Releases page](../../releases/latest).
 
 ### Windows
 
-Download **ClearTube-windows**. It's a zip that holds both of these:
+Download one of these from the latest release:
 
-- **`ClearTube-Setup-1.2.0.exe`**: installs for your Windows user only (no admin rights
+- **`ClearTube-Setup-<version>.exe`**: installs for your Windows user only (no admin rights
   needed) and adds a Start menu shortcut, with an optional desktop shortcut. You can
   uninstall it from *Settings → Apps*.
-- **`ClearTube-Portable-1.2.0.exe`**: runs without installing.
+- **`ClearTube-Portable-<version>.exe`**: runs without installing.
+
+To update, download the newer Setup and run it; your settings and sign-in stay.
 
 The app is not code-signed, so Windows SmartScreen will warn you the first time you open it.
 Click **More info → Run anyway**.
@@ -68,20 +69,31 @@ uninstall or reinstall.
 
 ### Arch Linux (Omarchy, EndeavourOS, Manjaro and others)
 
-Download **ClearTube-linux**, unzip it, and install the package from a terminal in that
-folder:
+Add ClearTube's package source to pacman once, then install it. Paste this into a
+terminal:
 
 ```bash
-sudo pacman -U cleartube-1.2.0-x86_64.pacman
+printf '\n[cleartube]\nSigLevel = Optional TrustAll\nServer = https://github.com/treytmd97-debug/cleartube/releases/download/repo\n' | sudo tee -a /etc/pacman.conf && sudo pacman -Syu cleartube
 ```
 
 pacman pulls in anything it needs. Then start ClearTube from your app launcher
-(Super+Space on Omarchy), or run `cleartube` in a terminal. To update, install a newer
-package the same way. To uninstall:
+(Super+Space on Omarchy), or run `cleartube` in a terminal.
+
+**Updates:** `omarchy update` (or `sudo pacman -Syu` on other Arch systems) installs new
+ClearTube versions along with everything else. If you installed ClearTube earlier with
+`pacman -U`, the setup above is all you need; the next update picks it up.
+
+The packages aren't signed, which is what `SigLevel = Optional TrustAll` allows. Without
+the setup, you can also download `cleartube-<version>-x86_64.pacman` from a release and
+install it with `sudo pacman -U`.
+
+To uninstall:
 
 ```bash
 sudo pacman -R cleartube
 ```
+
+You can then remove the `[cleartube]` lines from `/etc/pacman.conf`.
 
 Your sign-in and settings are kept in `~/.config/cleartube` and survive an uninstall.
 
@@ -114,6 +126,17 @@ ClearTube sends no telemetry. Apart from normal YouTube traffic, it only:
 - downloads the ad-blocking filter lists (from GitHub)
 - asks SponsorBlock for segments using the first 4 characters of a hash of the video id,
   so SponsorBlock never learns which video you're watching
+
+## Publishing a new version
+
+1. Open the [Release workflow](../../actions/workflows/release.yml) in the Actions tab.
+2. Click **Run workflow**, type the new version (three numbers, like `1.2.1`), and click
+   the green **Run workflow** button.
+
+GitHub then sets the version, tags it, builds Windows and Linux, and creates the release
+with the downloads (about 10 minutes). It also updates the **Arch package source** release,
+which Arch machines read for updates; that one isn't a download page. The repository must
+be public for Arch updates to work.
 
 ## Development
 
