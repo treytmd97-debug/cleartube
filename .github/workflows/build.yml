@@ -1,6 +1,6 @@
-# Builds the ClearTube installer and portable .exe on Windows.
-# Download them from the run's "Artifacts" section in the Actions tab.
-name: Build Windows app
+# Builds ClearTube for Windows (installer and portable .exe) and for Arch Linux
+# (a pacman package). Download them from the run's "Artifacts" section in the Actions tab.
+name: Build
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -48,5 +48,38 @@ jobs:
         with:
           name: ClearTube-windows
           path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 90
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Arch package
+        run: |
+          npx electron-builder --linux pacman --publish never
+          ls -l dist/*.pacman
+
+      - name: Upload .pacman file
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClearTube-linux
+          path: dist/*.pacman
           if-no-files-found: error
           retention-days: 90

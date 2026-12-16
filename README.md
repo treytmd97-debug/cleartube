@@ -1,6 +1,6 @@
 # ClearTube
 
-YouTube for Windows with no ads and with SponsorBlock built in. ClearTube was inspired by the
+YouTube for Windows and Linux with no ads and with SponsorBlock built in. ClearTube was inspired by the
 Morphe patches for the Android YouTube app. It wraps the real youtube.com, so your Google
 account, subscriptions, playlists and history all work as usual.
 
@@ -48,20 +48,55 @@ account, subscriptions, playlists and history all work as usual.
 
 ## Install
 
-Get the latest build from the [Actions tab](../../actions/workflows/build-windows.yml): open
-the newest run with a green check, scroll down to **Artifacts**, and download
-**ClearTube-windows**. It's a zip that holds both of these:
+Get the latest build from the [Actions tab](../../actions/workflows/build.yml): open
+the newest run with a green check and scroll down to **Artifacts**.
 
-- **`ClearTube-Setup-1.1.0.exe`**: installs for your Windows user only (no admin rights
+### Windows
+
+Download **ClearTube-windows**. It's a zip that holds both of these:
+
+- **`ClearTube-Setup-1.2.0.exe`**: installs for your Windows user only (no admin rights
   needed) and adds a Start menu shortcut, with an optional desktop shortcut. You can
   uninstall it from *Settings → Apps*.
-- **`ClearTube-Portable-1.1.0.exe`**: runs without installing.
+- **`ClearTube-Portable-1.2.0.exe`**: runs without installing.
 
 The app is not code-signed, so Windows SmartScreen will warn you the first time you open it.
 Click **More info → Run anyway**.
 
 Your sign-in and settings are kept in `%APPDATA%\ClearTube`, and they survive an
 uninstall or reinstall.
+
+### Arch Linux (Omarchy, EndeavourOS, Manjaro and others)
+
+Download **ClearTube-linux**, unzip it, and install the package from a terminal in that
+folder:
+
+```bash
+sudo pacman -U cleartube-1.2.0-x86_64.pacman
+```
+
+pacman pulls in anything it needs. Then start ClearTube from your app launcher
+(Super+Space on Omarchy), or run `cleartube` in a terminal. To update, install a newer
+package the same way. To uninstall:
+
+```bash
+sudo pacman -R cleartube
+```
+
+Your sign-in and settings are kept in `~/.config/cleartube` and survive an uninstall.
+
+Notes for Linux:
+
+- **Hyprland (Omarchy):** the mini player floats pinned in the bottom-right corner on
+  every workspace, and the Settings window floats in the middle of the screen. You can
+  drag either with Super + left mouse button.
+- **Closing to the tray** while music plays needs a tray in your bar to show the icon.
+  Omarchy's Waybar has one. Without a tray, the music still keeps playing; open ClearTube
+  again from the launcher to bring the window back.
+- **Media keys** work through the standard Linux media-player interface (MPRIS), which is
+  what Omarchy's media keys and `playerctl` use.
+- Running `cleartube` again while it's open (or picking it in the launcher) brings the
+  window back from the tray.
 
 ## Troubleshooting
 
@@ -88,6 +123,7 @@ npm start          # run the app
 npm test           # unit tests
 npm run smoke      # headless end-to-end check (Linux, needs xvfb)
 npm run dist       # build the Windows portable .exe and the installer (needs makensis)
+npx electron-builder --linux pacman   # build the Arch package (needs bsdtar)
 ```
 
 Code layout:

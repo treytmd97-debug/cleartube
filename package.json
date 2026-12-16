@@ -1,6 +1,6 @@
 {
   "name": "cleartube",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "YouTube for Windows without ads, with SponsorBlock",
   "main": "src/main/main.js",
   "author": "ClearTube",
@@ -45,6 +45,62 @@
     },
     "portable": {
       "artifactName": "ClearTube-Portable-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "pacman",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "cleartube",
+      "icon": "build/icon.png",
+      "category": "AudioVideo",
+      "synopsis": "YouTube and YouTube Music without ads, with SponsorBlock",
+      "description": "ClearTube wraps YouTube and YouTube Music with ad blocking, SponsorBlock, a tray icon, media keys and a mini player.",
+      "maintainer": "ClearTube",
+      "desktop": {
+        "entry": {
+          "Name": "ClearTube",
+          "GenericName": "YouTube player",
+          "StartupWMClass": "cleartube",
+          "Keywords": "youtube;music;video;sponsorblock;"
+        }
+      }
+    },
+    "pacman": {
+      "artifactName": "cleartube-${version}-x86_64.pacman",
+      "depends": [
+        "alsa-lib",
+        "at-spi2-core",
+        "cairo",
+        "dbus",
+        "expat",
+        "gcc-libs",
+        "glib2",
+        "glibc",
+        "gtk3",
+        "libcups",
+        "libpulse",
+        "libx11",
+        "libxcb",
+        "libxcomposite",
+        "libxdamage",
+        "libxext",
+        "libxfixes",
+        "libxkbcommon",
+        "libxrandr",
+        "mesa",
+        "nspr",
+        "nss",
+        "pango",
+        "systemd-libs",
+        "xdg-utils"
+      ]
     }
-  }
+  },
+  "desktopName": "cleartube.desktop",
+  "homepage": "https://github.com/treytmd97-debug/cleartube"
 }
