@@ -18,7 +18,7 @@ async function waitFor(fn, ms = 20000) {
   return null;
 }
 
-const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,tray,mini,hypr,settings').split(',');
+const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,mpris,tray,mini,hypr,settings').split(',');
 
 // YouTube serves a bot-check page to datacenter IPs for /watch, so player
 // features are checked on a local stand-in page (test/fixtures/watch.html)
@@ -30,8 +30,8 @@ function serveFixture() {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/watch') { res.setHeader('content-type', 'text/html'); return fs.createReadStream(path.join(dir, u.searchParams.get('music') ? 'music.html' : 'watch.html')).pipe(res); }
     if (u.pathname === '/art.png') { res.setHeader('content-type', 'image/png'); return fs.createReadStream(path.join(__dirname, '../build/icon.png')).pipe(res); }
-    if (u.pathname === '/v.webm') {
-      const file = path.join(dir, 'v.webm');
+    if (u.pathname === '/v.webm' || u.pathname === '/va.webm') {
+      const file = path.join(dir, u.pathname.slice(1));
       const size = fs.statSync(file).size;
       const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
       if (m) {
@@ -158,6 +158,31 @@ app.whenReady().then(async () => {
     ct.showView('youtube');
   }
 
+  if (STAGES.includes('mpris') && process.platform === 'linux' && process.env.DBUS_SESSION_BUS_ADDRESS) {
+    // Async on purpose: Chromium answers MPRIS calls on this process's main thread, so a
+    // blocking call would time out waiting for itself.
+    const { execFile } = require('node:child_process');
+    const bus = (...args) => new Promise((resolve) => execFile('busctl', ['--user', ...args], { encoding: 'utf8' }, (err, out, errOut) => resolve(err ? 'ERR ' + String(errOut || err.message).trim() : out)));
+    const base = await serveFixture();
+    const mv = ct.ensureSite('music');
+    ct.showView('music');
+    const mjs = (code) => mv.webContents.executeJavaScript(code, true);
+    await mv.webContents.loadURL(`${base}/watch?v=edkymo3w4Ms&music=1`);
+    await waitFor(() => mjs("!!document.querySelector('#movie_player video')"), 10000);
+    // v.webm has no sound track, and Chromium only offers media controls for audible media.
+    await mjs("(async () => { const v = document.querySelector('#movie_player video'); v.src = '/va.webm'; v.muted = false; v.volume = 0.2; await v.play().catch(() => {}); })()");
+    const name = await waitFor(async () => ((await bus('list', '--no-legend')).match(/org\.mpris\.MediaPlayer2\.\S+/) || [])[0], 10000);
+    check('mprisNameOnBus', !!name, name || 'none');
+    if (name) {
+      const status = (await bus('get-property', name, '/org/mpris/MediaPlayer2', 'org.mpris.MediaPlayer2.Player', 'PlaybackStatus')).trim();
+      check('mprisReportsPlaying', /Playing/.test(status), status || 'empty');
+      await bus('call', name, '/org/mpris/MediaPlayer2', 'org.mpris.MediaPlayer2.Player', 'PlayPause');
+      const paused = await waitFor(() => mjs("document.querySelector('#movie_player video').paused"), 5000);
+      check('mprisPlayPausePauses', !!paused);
+    }
+    ct.showView('youtube');
+  }
+
   if (STAGES.includes('tray')) {
     // Needs the music stage: YouTube Music fixture loaded and paused.
     if (!state.music.playing) ct.sendMusicCommand('playpause');
@@ -226,7 +251,10 @@ esac
     ct.openSettings();
     const calls2 = await waitFor(async () => { const t = fs.readFileSync(log, 'utf8'); return /0xbeef/.test(t) ? t : null; }, 5000);
     check('hyprSettingsFloatsCentered', !!calls2 && /setfloating address:0xbeef/.test(calls2) && /centerwindow/.test(calls2));
-    if (state.settingsWin && !state.settingsWin.isDestroyed()) state.settingsWin.close();
+    if (state.settingsWin && !state.settingsWin.isDestroyed()) {
+      const sw = state.settingsWin;
+      await new Promise((r) => { sw.once('closed', r); sw.close(); });
+    }
     ct.events.emit('toggle-mini');
     delete process.env.HYPRLAND_INSTANCE_SIGNATURE;
   }
