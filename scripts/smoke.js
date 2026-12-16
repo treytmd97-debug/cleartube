@@ -54,7 +54,9 @@ app.whenReady().then(async () => {
 
   check('youtube loaded', /youtube\.com/.test(wc.getURL()), wc.getURL());
   const ua = await js('navigator.userAgent');
-  check('UA has no Electron token', !/Electron|cleartube/i.test(ua), ua);
+  // Google sign-in refuses a user agent that claims to be Chrome while the
+  // browser's brand list says otherwise, so ClearTube sends Electron's own UA.
+  check('UA is Electron default (needed for Google sign-in)', ua === state.win.webContents.session.getUserAgent() && /Electron\//.test(ua), ua);
 
   if (process.env.CLEARTUBE_ADBLOCK_FAIL) {
     check('app runs without ad blocker', state.adblock.available === false);

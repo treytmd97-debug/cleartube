@@ -1,6 +1,6 @@
 {
   "name": "cleartube",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "YouTube for Windows without ads, with SponsorBlock",
   "main": "src/main/main.js",
   "author": "ClearTube",

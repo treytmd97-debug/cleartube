@@ -34,10 +34,10 @@ Get the latest build from the [Actions tab](../../actions/workflows/build-window
 the newest run with a green check, scroll down to **Artifacts**, and download
 **ClearTube-windows**. It's a zip that holds both of these:
 
-- **`ClearTube-Setup-1.0.0.exe`**: installs for your Windows user only (no admin rights
+- **`ClearTube-Setup-1.0.1.exe`**: installs for your Windows user only (no admin rights
   needed) and adds a Start menu shortcut, with an optional desktop shortcut. You can
   uninstall it from *Settings → Apps*.
-- **`ClearTube-Portable-1.0.0.exe`**: runs without installing.
+- **`ClearTube-Portable-1.0.1.exe`**: runs without installing.
 
 The app is not code-signed, so Windows SmartScreen will warn you the first time you open it.
 Click **More info → Run anyway**.
@@ -47,9 +47,9 @@ uninstall or reinstall.
 
 ## Troubleshooting
 
-- **Google says "This browser or app may not be secure" when signing in:** ClearTube
-  presents itself as plain Chrome, which normally prevents this. If it happens anyway,
-  try again after a minute, or sign in with a passkey or phone prompt.
+- **Google says "This browser or app may not be secure" when signing in:** make sure you
+  have version 1.0.1 or later. Version 1.0.0 disguised itself as Chrome, and Google
+  rejects that.
 - **An ad got through:** the filter lists update each time you launch the app. Restart
   ClearTube to pick up the latest fixes.
 - **No skips on a video:** nobody has submitted segments for it to SponsorBlock yet.

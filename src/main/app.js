@@ -15,12 +15,6 @@ const isInternal = (url) => INTERNAL.some((re) => re.test(hostOf(url)));
 const isSignIn = (url) => SIGN_IN.some((re) => re.test(hostOf(url)));
 const isHttp = (url) => /^https?:/i.test(url);
 
-// Chrome's own UA for this Chromium build, minus the Electron and app tokens,
-// so Google treats the window as a normal browser.
-function chromeUserAgent(ua) {
-  return ua.replace(/\s(Electron|cleartube|ClearTube)\/\S+/g, '');
-}
-
 function createApp() {
   const store = createStore(path.join(app.getPath('userData'), 'settings.json'));
   const state = { win: null, settingsWin: null, adblock: null, blockedCount: 0 };
@@ -120,9 +114,9 @@ function createApp() {
   async function start() {
     app.on('web-contents-created', (_e, wc) => patchScriptletRunner(wc));
     const ses = session.fromPartition(PARTITION);
-    const ua = chromeUserAgent(ses.getUserAgent());
-    ses.setUserAgent(ua);
-    app.userAgentFallback = ua;
+    // Keep Electron's own user agent. Disguising it as Chrome makes Google's
+    // sign-in reject the app ("This browser or app may not be secure"), because
+    // the browser's brand list still says Chromium, not Google Chrome.
 
     const s = store.get();
     state.adblock = await setupAdblock(ses, app.getPath('userData'), s.adblock, {
@@ -154,4 +148,4 @@ function createApp() {
   return { start, store, state, openSettings };
 }
 
-module.exports = { createApp, chromeUserAgent, isInternal, isSignIn };
+module.exports = { createApp, isInternal, isSignIn };
