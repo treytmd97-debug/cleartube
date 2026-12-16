@@ -18,7 +18,7 @@ async function waitFor(fn, ms = 20000) {
   return null;
 }
 
-const STAGES = (process.env.SMOKE_STAGES || 'base,sponsor,settings').split(',');
+const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,settings').split(',');
 
 // YouTube serves a bot-check page to datacenter IPs for /watch, so player
 // features are checked on a local stand-in page (test/fixtures/watch.html)
@@ -48,15 +48,37 @@ function serveFixture() {
 
 app.whenReady().then(async () => {
   const ct = createApp();
+  ct.store.set({ startWith: STAGES.includes('start') ? 'ask' : 'youtube' });
   const state = await ct.start();
-  const wc = state.win.webContents;
+
+  if (STAGES.includes('start')) {
+    check('startScreenShownWhenAsk', state.active === 'start' && !!state.views.start);
+    const sjs = (code) => state.views.start.webContents.executeJavaScript(code, true);
+    await waitFor(() => sjs("!!document.querySelector('[data-site=youtube]')"), 5000);
+    await sjs("document.querySelector('[data-site=youtube]').click()");
+    await waitFor(async () => state.active === 'youtube' && state.views.youtube && !state.views.youtube.webContents.isLoading(), 20000);
+    check('chooseWithoutRememberKeepsAsk', state.active === 'youtube' && ct.store.get().startWith === 'ask', `active=${state.active} startWith=${ct.store.get().startWith}`);
+    const ytUrl = state.views.youtube.webContents.getURL();
+    const ywc = state.views.youtube.webContents;
+    ywc.focus();
+    ywc.sendInputEvent({ type: 'keyDown', keyCode: 'M', modifiers: ['control'] });
+    ywc.sendInputEvent({ type: 'keyUp', keyCode: 'M', modifiers: ['control'] });
+    await waitFor(async () => state.active === 'music', 5000);
+    check('ctrlMCreatesAndKeeps', state.active === 'music' && !!state.views.music && state.views.youtube.webContents.getURL() === ytUrl, `active=${state.active}`);
+    await sjs("document.getElementById('remember').checked = true; document.querySelector('[data-site=music]').click()");
+    await waitFor(async () => ct.store.get().startWith === 'music', 3000);
+    check('rememberSetsStartWith', ct.store.get().startWith === 'music');
+    ct.showView('youtube');
+  }
+
+  const wc = state.views.youtube.webContents;
   const js = (code) => wc.executeJavaScript(code, true);
 
   check('youtube loaded', /youtube\.com/.test(wc.getURL()), wc.getURL());
   const ua = await js('navigator.userAgent');
   // Google sign-in refuses a user agent that claims to be Chrome while the
   // browser's brand list says otherwise, so ClearTube sends Electron's own UA.
-  check('UA is Electron default (needed for Google sign-in)', ua === state.win.webContents.session.getUserAgent() && /Electron\//.test(ua), ua);
+  check('UA is Electron default (needed for Google sign-in)', ua === wc.session.getUserAgent() && /Electron\//.test(ua), ua);
 
   if (process.env.CLEARTUBE_ADBLOCK_FAIL) {
     check('app runs without ad blocker', state.adblock.available === false);
@@ -111,6 +133,12 @@ app.whenReady().then(async () => {
     check('settings change reaches YouTube page', /ytd-reel-shelf-renderer/.test(css || ''));
     const rows = await sw.webContents.executeJavaScript("document.querySelectorAll('[data-category]').length");
     check('settings lists all 8 categories', rows === 8, `rows=${rows}`);
+    let reloaded = false;
+    wc.once('did-start-loading', () => { reloaded = true; });
+    ct.store.set({ adblock: false });
+    await waitFor(async () => reloaded, 5000);
+    check('adblockToggleReloadsPages', reloaded);
+    ct.store.set({ adblock: true });
   }
 
   const ok = checks.every(Boolean);

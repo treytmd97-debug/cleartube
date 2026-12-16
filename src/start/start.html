@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'">
+<title>ClearTube</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: radial-gradient(1200px 600px at 50% 0%, #1b2a2a 0%, #0f0f0f 60%); color: #f1f1f1;
+    font: 15px/1.4 "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; user-select: none; }
+  main { text-align: center; padding: 24px; }
+  img { width: 88px; height: 88px; }
+  h1 { font-size: 30px; font-weight: 600; margin: 14px 0 4px; letter-spacing: -.01em; }
+  p.sub { color: #aaa; margin: 0 0 32px; }
+  .choices { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+  button { width: 240px; height: 150px; border-radius: 18px; border: 1px solid #333; background: #1c1c1c; color: #fff;
+    font: 600 19px "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; transition: background .12s, border-color .12s, transform .12s; }
+  button:hover, button:focus-visible { background: #262626; border-color: #2ab3a6; outline: none; transform: translateY(-2px); }
+  button svg { width: 44px; height: 44px; }
+  button small { font-weight: 400; font-size: 13px; color: #aaa; }
+  label { display: inline-flex; align-items: center; gap: 8px; margin-top: 28px; color: #ddd; cursor: pointer; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: #2ab3a6; }
+  .hint { color: #777; font-size: 12px; margin-top: 8px; }
+  kbd { background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 4px; padding: 0 5px; font: 12px Consolas, monospace; color: #ccc; }
+</style>
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="">
+  <h1>ClearTube</h1>
+  <p class="sub">What would you like to open?</p>
+  <div class="choices">
+    <button data-site="youtube" autofocus>
+      <svg viewBox="0 0 24 24" fill="#2ab3a6"><path d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.6 2.6 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.6 2.6 0 0 0 1.8 1.8c1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3L10 15z"/></svg>
+      YouTube<small>Videos</small>
+    </button>
+    <button data-site="music">
+      <svg viewBox="0 0 24 24" fill="#2ab3a6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11zM10 9v6l5-3-5-3z"/></svg>
+      YouTube Music<small>Songs &amp; playlists</small>
+    </button>
+  </div>
+  <label><input type="checkbox" id="remember"> Remember my choice</label>
+  <div class="hint">Change this later in Settings → Start with · Switch anytime with <kbd>Ctrl</kbd>+<kbd>M</kbd></div>
+</main>
+<script src="start.js"></script>
+</body>
+</html>

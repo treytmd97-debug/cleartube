@@ -1,10 +1,11 @@
-const { app, BrowserWindow, ipcMain, session, shell, Menu, net, screen } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, net, screen } = require('electron');
+const { EventEmitter } = require('node:events');
 const path = require('node:path');
 const { createStore } = require('./settings');
 const { setupAdblock, patchScriptletRunner } = require('./adblock');
 const { visibleBounds } = require('./window-bounds');
+const { SITES, initialView, otherSite, windowTitle } = require('./sites');
 
-const HOME = 'https://www.youtube.com/';
 const SPONSORBLOCK_API = 'https://sponsor.ajay.app/api/skipSegments/';
 const PARTITION = 'persist:cleartube';
 const INTERNAL = [/(^|\.)youtube\.com$/, /(^|\.)youtube-nocookie\.com$/, /(^|\.)youtu\.be$/];
@@ -17,7 +18,8 @@ const isHttp = (url) => /^https?:/i.test(url);
 
 function createApp() {
   const store = createStore(path.join(app.getPath('userData'), 'settings.json'));
-  const state = { win: null, settingsWin: null, adblock: null, blockedCount: 0 };
+  const state = { win: null, views: {}, active: null, settingsWin: null, adblock: null, blockedCount: 0, music: null, quitting: false };
+  const events = new EventEmitter();
 
   function broadcast(settings) {
     for (const wc of require('electron').webContents.getAllWebContents()) {
@@ -44,8 +46,23 @@ function createApp() {
       return { ok: false, status: 0 };
     }
   });
+  ipcMain.on('start:choose', (_e, { site, remember } = {}) => {
+    if (!SITES[site]) return;
+    if (remember) store.set({ startWith: site });
+    showView(site);
+  });
+  let lastAdblock = store.get().adblock;
   store.onChange((s) => {
     if (state.adblock) state.adblock.setEnabled(s.adblock);
+    // Scripts the blocker injected stay in an open page until it reloads, and
+    // YouTube never reloads between videos, so apply the change by reloading.
+    if (s.adblock !== lastAdblock) {
+      lastAdblock = s.adblock;
+      for (const site of Object.keys(SITES)) {
+        const v = state.views[site];
+        if (v && !v.webContents.isDestroyed()) v.webContents.reload();
+      }
+    }
     broadcast(s);
   });
 
@@ -65,26 +82,22 @@ function createApp() {
     return w;
   }
 
-  function handleShortcuts(win) {
-    const nav = win.webContents.navigationHistory;
-    win.webContents.on('before-input-event', (e, input) => {
+  function handleShortcuts(wc, { site } = {}) {
+    wc.on('before-input-event', (e, input) => {
       if (input.type !== 'keyDown') return;
       const k = input.key;
-      if (input.alt && k === 'ArrowLeft') { if (nav.canGoBack()) nav.goBack(); e.preventDefault(); }
-      else if (input.alt && k === 'ArrowRight') { if (nav.canGoForward()) nav.goForward(); e.preventDefault(); }
-      else if (k === 'F5' || (input.control && k.toLowerCase() === 'r')) { win.webContents.reload(); e.preventDefault(); }
+      const nav = wc.navigationHistory;
+      if (input.alt && k === 'ArrowLeft' && site) { if (nav.canGoBack()) nav.goBack(); e.preventDefault(); }
+      else if (input.alt && k === 'ArrowRight' && site) { if (nav.canGoForward()) nav.goForward(); e.preventDefault(); }
+      else if ((k === 'F5' || (input.control && k.toLowerCase() === 'r')) && site) { wc.reload(); e.preventDefault(); }
       else if (input.control && k === ',') { openSettings(); e.preventDefault(); }
-      else if (k === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
-    });
-    // Mouse back/forward side buttons (Windows sends these as app-commands).
-    win.on('app-command', (_e, cmd) => {
-      if (cmd === 'browser-backward' && nav.canGoBack()) nav.goBack();
-      if (cmd === 'browser-forward' && nav.canGoForward()) nav.goForward();
+      else if (input.control && !input.shift && k.toLowerCase() === 'm') { switchSite(); e.preventDefault(); }
+      else if (input.control && input.shift && k.toLowerCase() === 'm') { events.emit('toggle-mini'); e.preventDefault(); }
+      else if (k === 'F11') { state.win.setFullScreen(!state.win.isFullScreen()); e.preventDefault(); }
     });
   }
 
-  function guardNavigation(win) {
-    const wc = win.webContents;
+  function guardNavigation(wc) {
     wc.on('will-navigate', (e, url) => {
       if (!isHttp(url)) { e.preventDefault(); return; }
       if (!isInternal(url) && !isSignIn(url)) { e.preventDefault(); shell.openExternal(url); }
@@ -96,6 +109,66 @@ function createApp() {
       return { action: 'deny' };
     });
   }
+
+  function layout() {
+    if (!state.win || state.win.isDestroyed()) return;
+    const [width, height] = state.win.getContentSize();
+    for (const v of Object.values(state.views)) v.setBounds({ x: 0, y: 0, width, height });
+  }
+
+  function updateTitle() {
+    const site = state.active;
+    const v = state.views[site];
+    if (!SITES[site] || !v) { state.win.setTitle('ClearTube'); return; }
+    state.win.setTitle(windowTitle(site, v.webContents.getTitle()));
+  }
+
+  function createView(name) {
+    let view;
+    if (name === 'start') {
+      view = new WebContentsView({ webPreferences: { preload: path.join(__dirname, '../start/preload.js'), sandbox: true, contextIsolation: true } });
+      view.webContents.loadFile(path.join(__dirname, '../start/start.html'));
+      handleShortcuts(view.webContents);
+    } else {
+      view = new WebContentsView({
+        webPreferences: {
+          partition: PARTITION,
+          preload: path.join(__dirname, `../preload/${name === 'music' ? 'music' : 'youtube'}.js`),
+          contextIsolation: true,
+          sandbox: false, // preload requires local modules
+        },
+      });
+      const wc = view.webContents;
+      handleShortcuts(wc, { site: name });
+      guardNavigation(wc);
+      wc.on('page-title-updated', () => { if (state.active === name) updateTitle(); });
+      // Let the YouTube player's fullscreen button fill the screen.
+      wc.on('enter-html-full-screen', () => state.win.setFullScreen(true));
+      wc.on('leave-html-full-screen', () => state.win.setFullScreen(false));
+      wc.loadURL(SITES[name].url).catch((err) => console.warn(`[ClearTube] ${name} load failed:`, err.message));
+    }
+    view.setBackgroundColor('#0f0f0f');
+    view.setVisible(false);
+    state.win.contentView.addChildView(view);
+    state.views[name] = view;
+    layout();
+    return view;
+  }
+
+  const ensureView = (name) => state.views[name] || createView(name);
+  const ensureSite = (site) => ensureView(site);
+
+  function showView(name) {
+    const view = ensureView(name);
+    for (const [n, v] of Object.entries(state.views)) v.setVisible(n === name);
+    state.active = name;
+    updateTitle();
+    if (state.win.isVisible()) view.webContents.focus();
+    events.emit('active', name);
+    return view;
+  }
+
+  function switchSite() { return showView(otherSite(state.active)); }
 
   function trackBounds(win) {
     let t;
@@ -129,23 +202,29 @@ function createApp() {
       ...bounds,
       minWidth: 480, minHeight: 360, title: 'ClearTube', backgroundColor: '#0f0f0f',
       icon: path.join(__dirname, '../../build/icon.png'),
-      webPreferences: {
-        partition: PARTITION,
-        preload: path.join(__dirname, '../preload/youtube.js'),
-        contextIsolation: true,
-        sandbox: false, // preload requires local modules
-      },
     });
     state.win = win;
-    handleShortcuts(win);
-    guardNavigation(win);
     trackBounds(win);
-    win.on('page-title-updated', (e, title) => { e.preventDefault(); win.setTitle(title.replace(/ - YouTube$/, '') + ' — ClearTube'); });
-    await win.loadURL(HOME).catch((err) => console.warn('[ClearTube] load failed:', err.message));
+    win.on('resize', layout);
+    win.on('enter-full-screen', layout);
+    win.on('leave-full-screen', layout);
+    // Mouse back/forward side buttons (Windows sends these as app-commands).
+    win.on('app-command', (_e, cmd) => {
+      const v = state.views[state.active];
+      if (!v || !SITES[state.active]) return;
+      const nav = v.webContents.navigationHistory;
+      if (cmd === 'browser-backward' && nav.canGoBack()) nav.goBack();
+      if (cmd === 'browser-forward' && nav.canGoForward()) nav.goForward();
+    });
+    win.on('focus', () => { const v = state.views[state.active]; if (v) v.webContents.focus(); });
+    const first = showView(initialView(s));
+    if (SITES[state.active]) {
+      await new Promise((r) => { first.webContents.once('did-finish-load', r); first.webContents.once('did-fail-load', r); });
+    }
     return state;
   }
 
-  return { start, store, state, openSettings };
+  return { start, store, state, events, openSettings, showView, switchSite, ensureSite };
 }
 
 module.exports = { createApp, isInternal, isSignIn };
