@@ -21,6 +21,7 @@ const DEFAULTS = Object.freeze({
   defaultQuality: 'auto',
   theater: false,
   window: { width: 1280, height: 800 },
+  mini: { x: -1, y: -1 },
 });
 
 // Values that must come from a fixed list. Keyed by dotted path.

@@ -19,7 +19,7 @@ const isHttp = (url) => /^https?:/i.test(url);
 
 function createApp() {
   const store = createStore(path.join(app.getPath('userData'), 'settings.json'));
-  const state = { win: null, views: {}, active: null, settingsWin: null, adblock: null, blockedCount: 0, music: null, quitting: false };
+  const state = { win: null, miniWin: null, views: {}, active: null, settingsWin: null, adblock: null, blockedCount: 0, music: null, quitting: false };
   const events = new EventEmitter();
 
   function broadcast(settings) {
@@ -78,6 +78,41 @@ function createApp() {
     app.quit();
   }
   app.on('before-quit', () => { state.quitting = true; });
+
+  // ---- Mini player ----
+  const MINI = { width: 360, height: 112 };
+  function toggleMini() {
+    if (state.miniWin && !state.miniWin.isDestroyed()) { state.miniWin.close(); return null; }
+    const saved = store.get().mini;
+    const area = screen.getPrimaryDisplay().workArea;
+    let x = area.x + area.width - MINI.width - 24;
+    let y = area.y + area.height - MINI.height - 24;
+    if (saved.x >= 0 && saved.y >= 0) {
+      const b = visibleBounds({ ...MINI, x: saved.x, y: saved.y }, screen.getAllDisplays().map((d) => d.workArea));
+      if (Number.isFinite(b.x)) { x = b.x; y = b.y; }
+    }
+    const w = new BrowserWindow({
+      ...MINI, x, y, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+      alwaysOnTop: true, skipTaskbar: false, title: 'ClearTube mini player', backgroundColor: '#181818',
+      icon: path.join(__dirname, '../../build/icon.png'),
+      webPreferences: { preload: path.join(__dirname, '../mini/preload.js'), sandbox: true, contextIsolation: true },
+    });
+    w.setAlwaysOnTop(true, 'floating');
+    w.loadFile(path.join(__dirname, '../mini/mini.html'));
+    w.webContents.on('did-finish-load', () => { if (state.music) w.webContents.send('music:state', state.music); });
+    w.webContents.on('before-input-event', (e, input) => {
+      if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'm') { e.preventDefault(); w.close(); }
+    });
+    let t;
+    w.on('move', () => { clearTimeout(t); t = setTimeout(() => { if (!w.isDestroyed()) { const [mx, my] = w.getPosition(); store.set({ mini: { x: mx, y: my } }); } }, 400); });
+    w.on('closed', () => { if (state.miniWin === w) state.miniWin = null; });
+    state.miniWin = w;
+    return w;
+  }
+  events.on('toggle-mini', toggleMini);
+  events.on('music-state', (m) => { if (state.miniWin && !state.miniWin.isDestroyed()) state.miniWin.webContents.send('music:state', m); });
+  ipcMain.on('mini:show-main', () => showMain());
+  ipcMain.on('mini:close', () => { if (state.miniWin && !state.miniWin.isDestroyed()) state.miniWin.close(); });
   ipcMain.on('start:choose', (_e, { site, remember } = {}) => {
     if (!SITES[site]) return;
     if (remember) store.set({ startWith: site });

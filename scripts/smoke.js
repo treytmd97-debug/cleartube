@@ -18,7 +18,7 @@ async function waitFor(fn, ms = 20000) {
   return null;
 }
 
-const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,tray,settings').split(',');
+const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,tray,mini,settings').split(',');
 
 // YouTube serves a bot-check page to datacenter IPs for /watch, so player
 // features are checked on a local stand-in page (test/fixtures/watch.html)
@@ -177,6 +177,23 @@ app.whenReady().then(async () => {
     state.win.show();
     ct.sendMusicCommand('pause');
     await waitFor(async () => state.music.playing === false, 5000);
+  }
+
+  if (STAGES.includes('mini')) {
+    // Needs the music stage: fixture song loaded.
+    ct.events.emit('toggle-mini');
+    const mini = await waitFor(async () => state.miniWin && !state.miniWin.webContents.isLoading() && state.miniWin, 5000);
+    check('miniOpens', !!mini && mini.isAlwaysOnTop(), mini ? `bounds=${JSON.stringify(mini.getBounds())}` : '');
+    const mjs = (code) => mini.webContents.executeJavaScript(code, true);
+    const title = await waitFor(async () => { const t = await mjs("document.getElementById('title').textContent"); return t === 'Fixture Song' ? t : null; }, 5000);
+    check('miniShowsTitle', title === 'Fixture Song', String(title));
+    const before = state.music.playing;
+    await mjs("document.getElementById('playpause').click()");
+    const toggled = await waitFor(async () => state.music.playing !== before, 5000);
+    check('miniPlayPauseReachesMusic', !!toggled, `before=${before} now=${state.music.playing}`);
+    if (state.music.playing) ct.sendMusicCommand('pause');
+    ct.events.emit('toggle-mini');
+    check('miniToggleCloses', !!(await waitFor(async () => !state.miniWin || state.miniWin.isDestroyed(), 3000)));
   }
 
   if (STAGES.includes('settings')) {
