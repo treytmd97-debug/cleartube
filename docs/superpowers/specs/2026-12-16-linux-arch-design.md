@@ -37,7 +37,7 @@ Flatpak, AppImage, AUR publishing, other distros (the package is Arch-only), aut
 - The desktop entry is `cleartube.desktop`, with `StartupWMClass=cleartube` matching the
   Wayland app id.
 - Hyprland control goes through `hyprctl` dispatchers, which have been stable across
-  versions: `setfloating`, `resizewindowpixel`, `movewindowpixel`, `pin` and `centerwindow`.
+  versions: `setfloating`, `resizewindowpixel`, `movewindowpixel` and `pin`. (Centering is computed and done with `movewindowpixel`, because `centerwindow` acts on whichever window has focus.)
   The target window is found with `hyprctl clients -j` by pid and title. Window-rule syntax
   is avoided because it changed between Hyprland versions.
 - **Testing:** unit tests for the Hyprland command builder; an end-to-end check with a fake

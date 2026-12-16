@@ -250,7 +250,7 @@ esac
     check('hyprMiniFloatsPinsAndPlaces', !!calls && /setfloating address:0xfeed/.test(calls) && /movewindowpixel exact 1536 944,address:0xfeed/.test(calls) && /pin address:0xfeed/.test(calls), calls ? calls.split('\n').pop() || calls : 'no calls');
     ct.openSettings();
     const calls2 = await waitFor(async () => { const t = fs.readFileSync(log, 'utf8'); return /0xbeef/.test(t) ? t : null; }, 5000);
-    check('hyprSettingsFloatsCentered', !!calls2 && /setfloating address:0xbeef/.test(calls2) && /centerwindow/.test(calls2));
+    check('hyprSettingsFloatsCentered', !!calls2 && /setfloating address:0xbeef/.test(calls2) && /movewindowpixel exact 700 235,address:0xbeef/.test(calls2));
     if (state.settingsWin && !state.settingsWin.isDestroyed()) {
       const sw = state.settingsWin;
       await new Promise((r) => { sw.once('closed', r); sw.close(); });

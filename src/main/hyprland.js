@@ -12,17 +12,17 @@ function findClient(clients, { pid, title }) {
 function placementBatch(client, monitors, { width, height, margin = 24, corner = 'center', pin = false }) {
   const a = `address:${client.address}`;
   const cmds = [`dispatch setfloating ${a}`, `dispatch resizewindowpixel exact ${width} ${height},${a}`];
-  if (corner === 'bottom-right') {
-    const m = (monitors || []).find((x) => x.focused) || (monitors || [])[0];
-    if (m) {
-      const scale = m.scale || 1;
-      const [, , rRight = 0, rBottom = 0] = m.reserved || [];
-      const x = Math.round(m.x + m.width / scale - rRight - width - margin);
-      const y = Math.round(m.y + m.height / scale - rBottom - height - margin);
-      cmds.push(`dispatch movewindowpixel exact ${x} ${y},${a}`);
-    }
-  } else {
-    cmds.push('dispatch centerwindow');
+  const list = monitors || [];
+  const m = list.find((x) => x.id === client.monitor) || list.find((x) => x.focused) || list[0];
+  if (m) {
+    // Monitor sizes are in pixels; window positions are in scaled (logical) units.
+    const scale = m.scale || 1;
+    const [rLeft = 0, rTop = 0, rRight = 0, rBottom = 0] = m.reserved || [];
+    const w = m.width / scale;
+    const h = m.height / scale;
+    const x = corner === 'bottom-right' ? m.x + w - rRight - width - margin : m.x + rLeft + (w - rLeft - rRight - width) / 2;
+    const y = corner === 'bottom-right' ? m.y + h - rBottom - height - margin : m.y + rTop + (h - rTop - rBottom - height) / 2;
+    cmds.push(`dispatch movewindowpixel exact ${Math.round(x)} ${Math.round(y)},${a}`);
   }
   if (pin) cmds.push(`dispatch pin ${a}`);
   return cmds.join(';');

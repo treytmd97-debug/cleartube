@@ -29,10 +29,16 @@ test('usesFocusedMonitor', () => {
   assert.match(b, new RegExp(`movewindowpixel exact ${1920 + 1920 - 360 - 24} `));
 });
 
-test('centerBatch', () => {
-  const b = placementBatch(client, [mon()], { width: 520, height: 640, corner: 'center' });
-  assert.match(b, /dispatch centerwindow/);
-  assert.doesNotMatch(b, /movewindowpixel/);
+test('centerMovesThisWindowWithinReservedArea', () => {
+  // centerwindow acts on whichever window has focus, so center by address instead.
+  const b = placementBatch(client, [mon({ reserved: [0, 30, 0, 0] })], { width: 520, height: 640, corner: 'center' });
+  assert.match(b, new RegExp(`dispatch movewindowpixel exact ${(1920 - 520) / 2} ${30 + (1080 - 30 - 640) / 2},address:0xabc`));
+  assert.doesNotMatch(b, /centerwindow/);
+});
+
+test('prefersTheWindowsOwnMonitor', () => {
+  const b = placementBatch({ ...client, monitor: 0 }, [mon({ focused: false }), mon({ id: 1, x: 1920, focused: true })], { width: 520, height: 640, corner: 'center' });
+  assert.match(b, new RegExp(`movewindowpixel exact ${(1920 - 520) / 2} `));
 });
 
 test('pinOnlyWhenAsked', () => {
