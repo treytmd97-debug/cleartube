@@ -164,8 +164,17 @@ app.whenReady().then(async () => {
     await waitFor(async () => state.music.playing, 5000);
     const base = await serveFixture();
     await wc.loadURL(`${base}/watch?v=edkymo3w4Ms`);
+    // Hover previews on YouTube's home page play muted: they must not pause the music.
     await js("(async () => { const v = document.querySelector('#movie_player video'); v.muted = true; await v.play().catch(() => {}); })()");
+    await sleep(1500);
+    check('mutedPreviewKeepsMusic', state.music.playing === true);
+    await js("(async () => { const v = document.querySelector('#movie_player video'); v.pause(); v.muted = false; await v.play().catch(() => {}); })()");
     check('youtubePlayPausesMusic', !!(await waitFor(async () => state.music.playing === false, 5000)));
+    // Unmuting a playing video counts as starting it.
+    ct.sendMusicCommand('playpause');
+    await waitFor(async () => state.music.playing, 5000);
+    await js("(async () => { const v = document.querySelector('#movie_player video'); v.muted = true; await new Promise(r => setTimeout(r, 300)); v.muted = false; })()");
+    check('unmutingVideoPausesMusic', !!(await waitFor(async () => state.music.playing === false, 5000)));
     await js("document.querySelector('#movie_player video').pause()");
 
     ct.sendMusicCommand('playpause');

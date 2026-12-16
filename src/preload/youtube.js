@@ -34,8 +34,14 @@ document.addEventListener('loadeddata', (e) => {
   tweakedId = sponsor.currentId();
   tweaks.applyPlayerTweaks(settings, webFrame);
 }, true);
-// Tell main a video started, so YouTube Music pauses (ads included: they make sound too).
-document.addEventListener('play', (e) => { if (sponsor.isMainVideo(e)) ipcRenderer.send('youtube:playing'); }, true);
+// Tell main when a video starts making sound, so YouTube Music pauses (ads count too).
+// Muted hover previews on the home page don't.
+const audible = (v) => !v.paused && !v.muted && v.volume > 0;
+for (const ev of ['play', 'volumechange']) {
+  document.addEventListener(ev, (e) => {
+    if (e.target && e.target.tagName === 'VIDEO' && audible(e.target)) ipcRenderer.send('youtube:playing');
+  }, true);
+}
 window.addEventListener('DOMContentLoaded', () => {
   settingsReady.then(() => tweaks.applyCss(settings));
   const gear = setInterval(() => { if (ui.addGearButton(() => ipcRenderer.send('settings:open'))) clearInterval(gear); }, 500);
