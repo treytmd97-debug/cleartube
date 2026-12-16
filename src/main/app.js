@@ -5,6 +5,7 @@ const { createStore } = require('./settings');
 const { setupAdblock, patchScriptletRunner } = require('./adblock');
 const { visibleBounds } = require('./window-bounds');
 const { SITES, initialView, otherSite, windowTitle } = require('./sites');
+const { closeAction, createTray } = require('./tray');
 
 const SPONSORBLOCK_API = 'https://sponsor.ajay.app/api/skipSegments/';
 const PARTITION = 'persist:cleartube';
@@ -58,6 +59,25 @@ function createApp() {
     if (mv && !mv.webContents.isDestroyed()) mv.webContents.send('music:command', cmd);
   }
   ipcMain.on('music:command', (_e, cmd) => sendMusicCommand(cmd));
+  // A YouTube video started: pause YouTube Music so the two don't play over each other.
+  ipcMain.on('youtube:playing', (e) => {
+    const yv = state.views.youtube;
+    if (yv && e.sender === yv.webContents && state.music && state.music.playing) sendMusicCommand('pause');
+  });
+
+  function showMain() {
+    const w = state.win;
+    if (!w || w.isDestroyed()) return;
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  }
+
+  function quit() {
+    state.quitting = true;
+    app.quit();
+  }
+  app.on('before-quit', () => { state.quitting = true; });
   ipcMain.on('start:choose', (_e, { site, remember } = {}) => {
     if (!SITES[site]) return;
     if (remember) store.set({ startWith: site });
@@ -228,6 +248,28 @@ function createApp() {
       if (cmd === 'browser-backward' && nav.canGoBack()) nav.goBack();
       if (cmd === 'browser-forward' && nav.canGoForward()) nav.goForward();
     });
+    win.on('close', (e) => {
+      if (closeAction({ quitting: state.quitting, musicPlaying: !!(state.music && state.music.playing) }) === 'hide') {
+        e.preventDefault();
+        win.hide();
+      } else if (!state.quitting) {
+        // Quit outright so a mini player or settings window doesn't keep the app alive.
+        state.quitting = true;
+        app.quit();
+      }
+    });
+    state.tray = createTray({
+      iconPath: path.join(__dirname, '../../build/icon.png'),
+      handlers: {
+        playpause: () => sendMusicCommand('playpause'),
+        next: () => sendMusicCommand('next'),
+        prev: () => sendMusicCommand('prev'),
+        show: showMain,
+        mini: () => events.emit('toggle-mini'),
+        quit,
+      },
+    });
+    events.on('music-state', (m) => state.tray.update(m));
     win.on('focus', () => { const v = state.views[state.active]; if (v) v.webContents.focus(); });
     const first = showView(initialView(s));
     if (SITES[state.active]) {
@@ -236,7 +278,7 @@ function createApp() {
     return state;
   }
 
-  return { start, store, state, events, openSettings, showView, switchSite, ensureSite, sendMusicCommand };
+  return { start, store, state, events, openSettings, showView, switchSite, ensureSite, sendMusicCommand, showMain, quit };
 }
 
 module.exports = { createApp, isInternal, isSignIn };

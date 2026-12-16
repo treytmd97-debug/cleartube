@@ -34,6 +34,8 @@ document.addEventListener('loadeddata', (e) => {
   tweakedId = sponsor.currentId();
   tweaks.applyPlayerTweaks(settings, webFrame);
 }, true);
+// Tell main a video started, so YouTube Music pauses (ads included: they make sound too).
+document.addEventListener('play', (e) => { if (sponsor.isMainVideo(e)) ipcRenderer.send('youtube:playing'); }, true);
 window.addEventListener('DOMContentLoaded', () => {
   settingsReady.then(() => tweaks.applyCss(settings));
   const gear = setInterval(() => { if (ui.addGearButton(() => ipcRenderer.send('settings:open'))) clearInterval(gear); }, 500);

@@ -18,7 +18,7 @@ async function waitFor(fn, ms = 20000) {
   return null;
 }
 
-const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,settings').split(',');
+const STAGES = (process.env.SMOKE_STAGES || 'start,base,sponsor,music,tray,settings').split(',');
 
 // YouTube serves a bot-check page to datacenter IPs for /watch, so player
 // features are checked on a local stand-in page (test/fixtures/watch.html)
@@ -156,6 +156,27 @@ app.whenReady().then(async () => {
     ct.sendMusicCommand('next');
     check('musicCommandNext', (await waitFor(() => mjs('window.__next || 0'), 3000)) === 1);
     ct.showView('youtube');
+  }
+
+  if (STAGES.includes('tray')) {
+    // Needs the music stage: YouTube Music fixture loaded and paused.
+    if (!state.music.playing) ct.sendMusicCommand('playpause');
+    await waitFor(async () => state.music.playing, 5000);
+    const base = await serveFixture();
+    await wc.loadURL(`${base}/watch?v=edkymo3w4Ms`);
+    await js("(async () => { const v = document.querySelector('#movie_player video'); v.muted = true; await v.play().catch(() => {}); })()");
+    check('youtubePlayPausesMusic', !!(await waitFor(async () => state.music.playing === false, 5000)));
+    await js("document.querySelector('#movie_player video').pause()");
+
+    ct.sendMusicCommand('playpause');
+    await waitFor(async () => state.music.playing, 5000);
+    check('trayCreated', !!state.tray);
+    state.win.close();
+    await sleep(500);
+    check('closeHidesToTray', !state.win.isDestroyed() && !state.win.isVisible());
+    state.win.show();
+    ct.sendMusicCommand('pause');
+    await waitFor(async () => state.music.playing === false, 5000);
   }
 
   if (STAGES.includes('settings')) {

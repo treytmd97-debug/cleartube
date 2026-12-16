@@ -6,8 +6,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   let ct;
   app.on('second-instance', () => {
-    const w = ct && ct.state.win;
-    if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
+    if (ct) ct.showMain();
   });
   app.whenReady().then(() => { ct = createApp(); return ct.start(); });
   app.on('window-all-closed', () => app.quit());
