@@ -204,6 +204,12 @@ app.whenReady().then(async () => {
     check('settings change reaches YouTube page', /ytd-reel-shelf-renderer/.test(css || ''));
     const rows = await sw.webContents.executeJavaScript("document.querySelectorAll('[data-category]').length");
     check('settings lists all 8 categories', rows === 8, `rows=${rows}`);
+    const sw2 = sw.webContents;
+    ct.store.set({ startWith: 'music' });
+    await sleep(300);
+    await sw2.executeJavaScript("(() => { const s = document.querySelector('select[aria-label=\\'Start with\\']'); s.value = 'youtube'; s.dispatchEvent(new Event('change')); })()").catch(() => {});
+    await waitFor(async () => ct.store.get().startWith === 'youtube', 3000);
+    check('settingsHasStartWith', ct.store.get().startWith === 'youtube', `startWith=${ct.store.get().startWith}`);
     let reloaded = false;
     wc.once('did-start-loading', () => { reloaded = true; });
     ct.store.set({ adblock: false });

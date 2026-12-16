@@ -6,6 +6,12 @@ account, subscriptions, playlists and history all work as usual.
 
 ## What it does
 
+- **YouTube and YouTube Music in one app.**
+  - When ClearTube starts, it asks which one you want to open. Tick **Remember my choice**
+    to skip the question next time; you can change it later in *Settings → Start with*.
+  - **Ctrl+M** switches between the two, and both stay open: music keeps playing while
+    you browse YouTube. Starting a YouTube video pauses the music.
+
 - **No ads.** Video, banner and feed ads are blocked using the same filter lists as
   uBlock Origin and EasyList. If a video ad still slips through, it is muted,
   fast-forwarded and skipped automatically.
@@ -15,6 +21,16 @@ account, subscriptions, playlists and history all work as usual.
   - Segments show as colored marks on the progress bar.
   - After each skip you'll see "Skipped Sponsor · Undo".
   - For each kind of segment you can choose: **Auto-skip**, **Show skip button**, or **Off**.
+- **Made for listening.**
+  - **Keeps playing in the background:** close the window while YouTube Music is playing
+    and ClearTube keeps going from the system tray. Right-click the tray icon for
+    Play/Pause, Next, Previous, Mini player and Quit.
+  - **Media keys:** your keyboard's media keys (play/pause, next, previous) work even
+    while ClearTube is in the background.
+  - **Mini player:** **Ctrl+Shift+M**, or *Mini player* in the tray menu, opens a small
+    always-on-top player with album art, a progress bar you can click to seek, and controls.
+  - SponsorBlock works in YouTube Music too. It skips non-music sections in music videos,
+    and you'll see the same marks and "Skipped · Undo" notices.
 - **Settings panel.** Click the ⚙ next to the YouTube logo, or press **Ctrl+,**. It has:
   - ad blocking on/off
   - SponsorBlock on/off, with a choice for each segment type
@@ -23,6 +39,8 @@ account, subscriptions, playlists and history all work as usual.
 
   Changes apply right away.
 - **Keyboard and mouse.**
+  - **Ctrl+M**: switch between YouTube and YouTube Music
+  - **Ctrl+Shift+M**: mini player
   - **Alt+← / Alt+→**, or your mouse's side buttons: back / forward
   - **F5** or **Ctrl+R**: reload
   - **F11**: full screen
@@ -34,10 +52,10 @@ Get the latest build from the [Actions tab](../../actions/workflows/build-window
 the newest run with a green check, scroll down to **Artifacts**, and download
 **ClearTube-windows**. It's a zip that holds both of these:
 
-- **`ClearTube-Setup-1.0.1.exe`**: installs for your Windows user only (no admin rights
+- **`ClearTube-Setup-1.1.0.exe`**: installs for your Windows user only (no admin rights
   needed) and adds a Start menu shortcut, with an optional desktop shortcut. You can
   uninstall it from *Settings → Apps*.
-- **`ClearTube-Portable-1.0.1.exe`**: runs without installing.
+- **`ClearTube-Portable-1.1.0.exe`**: runs without installing.
 
 The app is not code-signed, so Windows SmartScreen will warn you the first time you open it.
 Click **More info → Run anyway**.
@@ -75,6 +93,9 @@ npm run dist       # build the Windows portable .exe and the installer (needs ma
 Code layout:
 
 - `src/main/`: window, session, ad blocker, settings storage
-- `src/preload/`: runs inside YouTube (SponsorBlock, ad-skip fallback, tweaks, ⚙ button)
+- `src/preload/`: runs inside YouTube and YouTube Music (SponsorBlock, ad-skip fallback,
+  tweaks, ⚙ button, Music playback state)
+- `src/start/`: the start screen
+- `src/mini/`: the mini player
 - `src/settings/`: the settings window
 - `src/shared/sponsorblock.js`: SponsorBlock API and skip logic

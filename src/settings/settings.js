@@ -1,4 +1,5 @@
 const QUALITY_NAMES = { auto: 'Auto', hd2160: '2160p (4K)', hd1440: '1440p', hd1080: '1080p', hd720: '720p', large: '480p', medium: '360p' };
+const START_NAMES = { ask: 'Ask every time', youtube: 'YouTube', music: 'YouTube Music' };
 const ACTION_NAMES = { skip: 'Auto-skip', button: 'Show skip button', off: 'Off' };
 
 const h = (tag, props = {}, ...kids) => {
@@ -41,6 +42,10 @@ async function render(s) {
   const qualities = Object.fromEntries(meta.qualities.map((q) => [q, QUALITY_NAMES[q] || q]));
 
   app.replaceChildren(
+    h('section', {},
+      h('h2', {}, 'General'),
+      row('Start with', select(s.startWith, START_NAMES, (v) => set({ startWith: v }), 'Start with'), { hint: 'Ctrl+M switches between YouTube and YouTube Music' }),
+    ),
     h('section', {},
       h('h2', {}, 'Ad blocking'),
       row('Block ads', toggle(s.adblock, (v) => set({ adblock: v }), 'Block ads'), { hint: 'Removes video, banner and feed ads' }),
