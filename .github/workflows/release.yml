@@ -22,7 +22,7 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     outputs:
-      sha: ${{ steps.tag.outputs.sha }}
+      sha: ${{ steps.tag.outputs.sha || steps.check.outputs.resume }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,17 +33,28 @@ jobs:
           node-version: 22
 
       - name: Check the version
+        id: check
         env:
           VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          node scripts/check-version.js "$VERSION"
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "Version $VERSION was already released (tag v$VERSION exists). Pick a higher version."
-            exit 1
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              echo "Version $VERSION is already released. Pick a higher version."
+              exit 1
+            fi
+            # An earlier run tagged this version but didn't finish: publish that tag.
+            echo "Tag v$VERSION exists from an earlier run that didn't finish; publishing it."
+            git fetch --depth=1 origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
+            echo "resume=$(git rev-parse "v$VERSION^{commit}")" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/check-version.js "$VERSION"
           fi
 
       - name: Set the version and tag it
         id: tag
+        if: steps.check.outputs.resume == ''
         env:
           VERSION: ${{ inputs.version }}
         run: |
@@ -84,7 +95,7 @@ jobs:
 
       - name: Build the Arch package source
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq pacman-package-manager
+          sudo apt-get update -qq && sudo apt-get install -y -qq pacman-package-manager libarchive-tools
           bash scripts/pacman-repo.sh "dist/cleartube-$VERSION-x86_64.pacman" archrepo
 
       - name: Update the Arch package source release
