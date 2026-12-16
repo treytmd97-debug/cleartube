@@ -101,7 +101,13 @@ jobs:
       - name: Update the Arch package source release
         run: |
           if ! gh release view repo >/dev/null 2>&1; then
-            gh release create repo --target "${{ needs.prepare.outputs.sha }}" --prerelease --latest=false \
+            # Push the tag with git first: creating a new tag through the release API is
+            # refused for this token (HTTP 403), while pushing tags works.
+            if ! git ls-remote --exit-code --tags origin refs/tags/repo >/dev/null; then
+              git tag repo "${{ needs.prepare.outputs.sha }}"
+              git push origin refs/tags/repo
+            fi
+            gh release create repo --verify-tag --prerelease --latest=false \
               --title "Arch package source (for updates)" \
               --notes "Not a download page. Arch and Omarchy machines read this to update ClearTube. See the README for the one-time setup."
           fi
