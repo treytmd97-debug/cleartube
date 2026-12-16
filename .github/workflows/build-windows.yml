@@ -1,0 +1,52 @@
+# Builds the ClearTube installer and portable .exe on Windows.
+# Download them from the run's "Artifacts" section in the Actions tab.
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build portable app
+        run: npx electron-builder --win portable --publish never
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (-not (Test-Path $makensis)) {
+            choco install nsis -y --no-progress
+          }
+          & $makensis -V2 "-DVERSION=$version" build\installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist\*.exe | Format-Table Name, Length
+
+      - name: Upload .exe files
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClearTube-windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 90

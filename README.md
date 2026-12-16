@@ -30,7 +30,9 @@ account, subscriptions, playlists and history all work as usual.
 
 ## Install
 
-Download one of these:
+Get the latest build from the [Actions tab](../../actions/workflows/build-windows.yml): open
+the newest run with a green check, scroll down to **Artifacts**, and download
+**ClearTube-windows**. It's a zip that holds both of these:
 
 - **`ClearTube-Setup-1.0.0.exe`**: installs for your Windows user only (no admin rights
   needed) and adds a Start menu shortcut, with an optional desktop shortcut. You can
