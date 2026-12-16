@@ -101,10 +101,12 @@ jobs:
       - name: Update the Arch package source release
         run: |
           if ! gh release view repo >/dev/null 2>&1; then
-            # Push the tag with git first: creating a new tag through the release API is
-            # refused for this token (HTTP 403), while pushing tags works.
+            # GitHub refuses this token a new tag on a commit whose workflow files differ from
+            # the current ones ("without workflows permission"), so tag the commit this run
+            # started from; its workflow files are the current ones.
             if ! git ls-remote --exit-code --tags origin refs/tags/repo >/dev/null; then
-              git tag repo "${{ needs.prepare.outputs.sha }}"
+              git fetch --depth=1 origin "$GITHUB_SHA"
+              git tag repo "$GITHUB_SHA"
               git push origin refs/tags/repo
             fi
             gh release create repo --verify-tag --prerelease --latest=false \
